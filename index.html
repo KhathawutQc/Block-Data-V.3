@@ -1,0 +1,1529 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Block Data - Supabase</title>
+  <style>
+    :root {
+      font: 14px/1.5 "Segoe UI", Tahoma, sans-serif;
+      color-scheme: dark;
+      color: #e6edf3;
+      background: #0d1117;
+      --surface: #151b23;
+      --surface-raised: #1c242e;
+      --border: #2b3542;
+      --text: #e6edf3;
+      --muted: #8b98a8;
+      --accent: #6ea8fe;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header {
+      background: #111821;
+      border-bottom: 1px solid var(--border);
+      padding: 22px max(16px, 4vw);
+    }
+    .header-top { align-items: center; display: flex; gap: 20px; justify-content: space-between; }
+    .header-brand { min-width: 0; }
+    .header-title-row { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; }
+    header h1 { margin: 0; font-size: clamp(22px, 3vw, 32px); }
+    header p { color: var(--muted); margin: 5px 0 0; }
+    .header-userbar { align-items: center; display: flex; flex: 0 1 auto; gap: 12px; }
+    .header-user-details { min-width: 0; overflow-wrap: anywhere; text-align: right; }
+    .header-user-details strong { display: block; }
+    .header-status { color: var(--muted); }
+    .user-status { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .header-status.error, .user-status.error { background: #2b1d20; border: 1px solid #704147; border-radius: 6px; color: #ffb4ab; padding: 6px 10px; }
+    main { max-width: 1360px; margin: auto; padding: 18px; }
+    .panel, .status {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 14px;
+      padding: 14px;
+    }
+    .toolbar, .tabs, .pager, .actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+    .toolbar { justify-content: space-between; }
+    .filters { display: flex; flex: 1 1 540px; gap: 8px; min-width: 0; }
+    .search { flex: 1 1 160px; min-width: 0; }
+    .filter-selects { display: flex; flex: 0 1 auto; gap: 8px; min-width: 0; }
+    .column-filter { flex: 0 1 170px; max-width: 170px; min-width: 110px; }
+    button, input, select, textarea {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: inherit;
+      padding: 9px 11px;
+    }
+    button { background: var(--accent); border-color: var(--accent); color: #0d1117; cursor: pointer; font-weight: 600; }
+    button:hover { filter: brightness(1.08); }
+    button.secondary { background: var(--surface-raised); color: var(--text); }
+    button.active { background: #25364b; border-color: #38577d; color: #b7d2ff; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    input, select, textarea { background: #0d1117; color: var(--text); }
+    input[type="search"] { width: 100%; }
+    .tabs { margin-bottom: 12px; }
+    .table-wrap { border: 2px solid #52677f; border-radius: 6px; margin-top: 14px; overflow: auto; }
+    table { border-collapse: collapse; min-width: 900px; width: 100%; }
+    th, td { border-bottom: 1px solid var(--border); line-height: 1.35; padding: 3px 8px; text-align: left; vertical-align: top; }
+    #table-wrap td { white-space: nowrap; }
+    #table-wrap td button { padding: 0 8px; }
+    th { background: #25364b; border-bottom: 2px solid #6ea8fe; color: #e6edf3; font-weight: 700; position: sticky; top: 0; white-space: nowrap; }
+    .status-summaries { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 14px 0; }
+    .status-summary { background: var(--surface); border: 2px solid #52677f; border-radius: 8px; margin: 0; min-width: 0; padding: 14px; }
+    .status-summary h2 { font-size: 16px; margin: 0 0 10px; }
+    .status-summary-table { min-width: 0; width: 100%; }
+    .status-summary-table th { position: static; }
+    .status-summary-table th:last-child, .status-summary-table td:last-child { text-align: right; white-space: nowrap; }
+    tbody tr:hover { background: #1a2531; }
+    .status-badge { border: 1px solid currentColor; border-radius: 999px; display: inline-block; line-height: 1.35; padding: 1px 9px; white-space: nowrap; }
+    .status-released { background: #3a2024; color: #ff8a80; }
+    .status-inspected { background: #1b2c43; color: #8ab4ff; }
+    .status-other { background: #3a2a19; color: #ffb86b; }
+    .status-empty { background: #1d3527; color: #8ce0a7; }
+    .pager { justify-content: space-between; margin-top: 12px; }
+    .muted { color: var(--muted); }
+    .error { background: #2b1d20; border-color: #704147; color: #ffb4ab; white-space: pre-wrap; }
+    .hidden { display: none !important; }
+    .login { margin: 50px auto; max-width: 440px; }
+    .login h2 { margin-top: 0; }
+    .login label, .field label { display: block; font-weight: 600; margin-bottom: 5px; }
+    .login input { margin-bottom: 12px; width: 100%; }
+    .modal {
+      align-items: center; background: #000a; display: flex; inset: 0;
+      justify-content: center; padding: 16px; position: fixed; z-index: 5;
+    }
+    .dialog {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px; max-height: 92vh; max-width: 760px;
+      overflow: auto; padding: 20px; width: 100%;
+    }
+    .dialog h2 { margin: 0 0 14px; }
+    .form-grid { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .field { min-width: 0; }
+    .field label { margin-bottom: 2px; }
+    .field input, .field select, .field textarea { line-height: 1.3; padding: 5px 8px; width: 100%; }
+    .field textarea { min-height: 54px; resize: vertical; }
+    .dialog-actions { border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; padding-top: 14px; }
+    button.danger { background: #7a2c32; border-color: #a3454c; color: #fff; }
+    @media (max-width: 650px) {
+      header { padding: 18px 14px; }
+      main { padding: 10px; }
+      .panel, .status { padding: 12px; }
+      .login { margin: 24px auto; }
+      .form-grid { grid-template-columns: 1fr; }
+      .login button { min-height: 44px; width: 100%; }
+      .header-top { align-items: stretch; flex-direction: column; }
+      .header-userbar { justify-content: space-between; }
+      .header-user-details { text-align: left; }
+      .header-userbar button { min-height: 44px; }
+      .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tabs button { min-height: 44px; min-width: 0; overflow-wrap: anywhere; padding: 9px 8px; }
+      .toolbar { align-items: stretch; }
+      .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+      .actions button { min-height: 44px; min-width: 0; padding: 9px 6px; white-space: normal; }
+      .filters { flex: 1 1 100%; max-width: none; }
+      .search { flex: 1 1 160px; min-width: 90px; }
+      .column-filter { flex-basis: 120px; min-width: 80px; }
+      .status-summaries { grid-template-columns: 1fr; }
+      button, input, select, textarea { font-size: 16px; }
+      .table-wrap {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+      }
+      th, td { overflow-wrap: anywhere; padding: 3px 6px; }
+      #table-wrap td button { padding: 0 6px; }
+      #table-wrap th:last-child, #table-wrap td:last-child {
+        background: var(--surface);
+        position: sticky;
+        right: 0;
+        z-index: 1;
+      }
+      #table-wrap th:last-child { background: #25364b; z-index: 2; }
+      tbody tr:hover td:last-child { background: #1a2531; }
+      .pager { align-items: stretch; flex-direction: column; }
+      .pager .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .modal { align-items: flex-end; overflow-y: auto; padding: 0; }
+      .dialog {
+        border-radius: 16px 16px 0 0;
+        max-height: 90vh;
+        max-height: 90dvh;
+        max-width: none;
+        padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+      }
+      .field input, .field textarea { font-size: 16px; }
+      .dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dialog-actions button { min-height: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="header-brand">
+        <div class="header-title-row">
+          <h1>Block Data</h1>
+          <div id="status" class="header-status" role="status">กำลังเริ่มต้น...</div>
+        </div>
+        <p>จัดการข้อมูล Block_Data และ Member_Block</p>
+      </div>
+      <div id="header-userbar" class="header-userbar hidden">
+        <div class="header-user-details">
+          <strong id="user-email"></strong>
+          <div id="member-info" class="muted"></div>
+          <div id="user-status" class="user-status hidden" role="status"></div>
+        </div>
+        <button id="logout-button" class="secondary" type="button">ออกจากระบบ</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section id="login-panel" class="panel login hidden">
+      <h2>เข้าสู่ระบบ</h2>
+      <p class="muted">ใช้รหัสผ่านของ Supabase Auth และอีเมลที่มีอยู่ใน Member_Block เท่านั้น คอลัมน์ Password ในตารางจะไม่ถูกใช้</p>
+      <form id="login-form">
+        <label for="email">อีเมล</label>
+        <input id="email" autocomplete="username" required type="email">
+        <label for="password">รหัสผ่าน</label>
+        <input id="password" autocomplete="current-password" required type="password">
+        <button id="login-button" type="submit">เข้าสู่ระบบ</button>
+      </form>
+    </section>
+
+    <section id="app-panel" class="hidden">
+      <nav id="tabs" class="tabs" aria-label="ตารางข้อมูล"></nav>
+      <section class="panel">
+        <div id="status-summaries" class="status-summaries hidden">
+          <section id="status-summary" class="status-summary hidden" aria-labelledby="status-summary-title">
+            <h2 id="status-summary-title">สรุปจำนวนตาม Status (ทั้งหมด)</h2>
+            <div id="status-summary-table"></div>
+          </section>
+          <section id="blank-status-summary" class="status-summary hidden" aria-labelledby="blank-status-summary-title">
+            <h2 id="blank-status-summary-title">จำนวน Status ว่างแยกตาม BlockTyp</h2>
+            <div id="blank-status-summary-table"></div>
+          </section>
+        </div>
+        <div class="toolbar">
+          <div class="filters">
+            <input id="search" class="search" placeholder="ค้นหาข้อมูล..." type="search">
+            <div class="filter-selects">
+              <select id="status-filter" class="column-filter hidden" aria-label="กรองตามสถานะ"></select>
+              <select id="blocktyp-filter" class="column-filter hidden" aria-label="กรองตาม BlockTyp"></select>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="add-button" type="button">เพิ่มรายการ</button>
+            <button id="refresh-button" class="secondary" type="button">โหลดใหม่</button>
+            <button id="export-button" class="secondary" type="button">ส่งออก CSV</button>
+          </div>
+        </div>
+        <div id="message" class="status hidden"></div>
+        <div id="table-wrap" class="table-wrap"></div>
+        <div class="pager">
+          <span id="range" class="muted"></span>
+          <div class="actions">
+            <button id="previous" class="secondary" type="button">ก่อนหน้า</button>
+            <button id="next" class="secondary" type="button">ถัดไป</button>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="modal" class="modal hidden" role="presentation">
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <h2 id="dialog-title"></h2>
+      <form id="edit-form">
+        <div id="form-fields" class="form-grid"></div>
+        <div class="dialog-actions">
+          <button id="delete-button" class="danger hidden" type="button">ลบรายการ</button>
+          <button id="cancel-button" class="secondary" type="button">ยกเลิก</button>
+          <button id="save-button" type="submit">บันทึก</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const SUPABASE_URL = 'https://segrgfxfzpmqrihgbvjh.supabase.co';
+      const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_bFs0GrszKCe8UcBYMR6mmA_caB4ndQp';
+      const TABLES = [
+        { name: 'Block_Data', preferred: ['BlockNo', 'PC', 'CusName', 'BlockTyp', 'Machine', 'Status', 'DateIn', 'DateUse'] },
+        { name: 'Member_Block', preferred: ['ID', 'E-Mail', 'User_Name', 'Section'] }
+      ];
+      const PAGE_SIZE = 20;
+      const VISIBLE_ROWS = 10;
+      const MEMBER_FIELDS = ['ID', 'E-Mail', 'User_Name', 'Section_User', 'Section'];
+      const BLOCK_DATA_FIELDS = [
+        'ID', 'DateIn', 'DateUse', '์NameAdd', 'NameUse', 'ฺBlockNo', 'ฺBlockTyp', 'PC',
+        'Detail', 'DatePM', 'Status', 'BlockComment', 'ปรับเปลี่ยนเมื่อ', 'ปรับเปลี่ยนโดย',
+        'CusName', 'สร้างโดย', 'UserAW', 'สร้างเมื่อ', 'Image1', 'Machine', 'PNComment',
+        'DatePN', 'UserPN', 'Status_New'
+      ];
+      const MEMBER_SELECT = MEMBER_FIELDS.map((field) => `"${field.replace(/"/g, '""')}"`).join(',');
+      const BLOCK_DATA_SELECT = BLOCK_DATA_FIELDS.map((field) => `"${field.replace(/"/g, '""')}"`).join(',');
+      const SNAPSHOT_VERSION_KEY = 'block_data_snapshot_version_v1';
+      const SNAPSHOT_DATA_KEY = 'block_data_snapshot_payload_v1';
+      const IDB_NAME = 'BlockDataCacheDB';
+      const IDB_STORE = 'snapshots';
+      const IDB_KEY = 'block_data_v1';
+      const MEMBER_CACHE_KEY = 'block_data_member_profile_v1';
+      const SESSION_CACHE_KEY = 'block_data_cached_user_v1';
+      const NETWORK_TIMEOUT_MS = 3000;
+      const SUPABASE_RETRY_DELAY_MS = 30000;
+      const OMIT_FIELDS = new Set(['Created', 'Modified', 'Created By', 'Modified By', 'Item Type', 'Path']);
+      const AUTO_DATE_FIELDS = new Set([
+        'datein', 'dateuse', 'ปรับเปลี่ยนเมื่อ', 'modified', 'modifiedat', 'modifieddate',
+        'สร้างเมื่อ', 'created', 'createdat', 'createddate'
+      ]);
+      const AUTO_USER_FIELDS = new Set([
+        'nameadd', 'nameuse', 'ปรับเปลี่ยนโดย', 'modifiedby', 'สร้างโดย', 'createdby'
+      ]);
+      const MODIFIED_DATE_FIELDS = new Set(['ปรับเปลี่ยนเมื่อ', 'modified', 'modifiedat', 'modifieddate']);
+      const MODIFIED_USER_FIELDS = new Set(['ปรับเปลี่ยนโดย', 'modifiedby']);
+
+      let client;
+      let currentUser = null;
+      let currentMemberName = '';
+      let activeTable = 'Block_Data';
+      let recordsByTable = { Block_Data: [], Member_Block: [] };
+      let recordCounts = { Block_Data: null, Member_Block: null };
+      let columnKeys = { Block_Data: [], Member_Block: [] };
+      let page = 1;
+      let editingId = null;
+      let filteredRecords = [];
+      let snapshotPollInProgress = false;
+      let snapshotPollWarningShown = false;
+      let isOfflineMode = false;
+      let memberVerifiedWithServer = false;
+      let supabaseUnavailable = !navigator.onLine;
+      let supabaseRetryAfter = 0;
+      let appLoadInProgress = false;
+      let activeRefreshInProgress = false;
+
+      const byId = (id) => document.getElementById(id);
+      const tableConfig = () => TABLES.find((table) => table.name === activeTable);
+      const records = () => recordsByTable[activeTable];
+
+      function isNetworkError(error) {
+        const msg = errorText(error).toLowerCase();
+        return (
+          !navigator.onLine ||
+          msg.includes('failed to fetch') ||
+          msg.includes('networkerror') ||
+          msg.includes('err_timed_out') ||
+          msg.includes('err_connection') ||
+          msg.includes('load failed') ||
+          msg.includes('timeout')
+        );
+      }
+
+      function markSupabaseUnavailable() {
+        supabaseUnavailable = true;
+        supabaseRetryAfter = Date.now() + SUPABASE_RETRY_DELAY_MS;
+      }
+
+      function saveCachedMemberProfile(profile) {
+        try {
+          localStorage.setItem(MEMBER_CACHE_KEY, JSON.stringify(profile));
+        } catch (err) {
+          console.warn('บันทึกโปรไฟล์ลง localStorage ไม่สำเร็จ:', err);
+        }
+      }
+
+      function readCachedMemberProfile() {
+        try {
+          const raw = localStorage.getItem(MEMBER_CACHE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function readCachedSession() {
+        try {
+          const raw = localStorage.getItem(SESSION_CACHE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function offlineMemberProfile(email) {
+        const cached = readCachedMemberProfile();
+        if (cached && String(cached['E-Mail'] || '').toLowerCase() === String(email || '').trim().toLowerCase()) {
+          return cached;
+        }
+        return { 'E-Mail': email, User_Name: '' };
+      }
+
+      function clearCachedMemberProfile() {
+        try {
+          localStorage.removeItem(MEMBER_CACHE_KEY);
+          localStorage.removeItem(SESSION_CACHE_KEY);
+        } catch (err) {
+          console.warn('ล้างโปรไฟล์จาก localStorage ไม่สำเร็จ:', err);
+        }
+      }
+
+      function openCacheDB() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) {
+            reject(new Error('เบราว์เซอร์ไม่รองรับ IndexedDB'));
+            return;
+          }
+          const request = window.indexedDB.open(IDB_NAME, 1);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          request.onerror = () => reject(request.error || new Error('เปิด IndexedDB ไม่สำเร็จ'));
+          request.onsuccess = () => resolve(request.result);
+        });
+      }
+
+      async function saveSnapshotCache(version, data) {
+        try {
+          const db = await openCacheDB();
+          await new Promise((resolve, reject) => {
+            const transaction = db.transaction(IDB_STORE, 'readwrite');
+            transaction.objectStore(IDB_STORE).put({
+              version: Number(version),
+              payload: data,
+              updatedAt: new Date().toISOString()
+            }, IDB_KEY);
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+          });
+          db.close();
+        } catch (err) {
+          console.warn('บันทึก Snapshot ลง IndexedDB ไม่สำเร็จ:', err);
+        }
+        // Keep the existing localStorage payload as a compatibility fallback.
+        try {
+          localStorage.setItem(SNAPSHOT_DATA_KEY, JSON.stringify(data));
+          localStorage.setItem(SNAPSHOT_VERSION_KEY, String(version));
+        } catch (err) {
+          console.warn('พื้นที่ localStorage เต็ม ข้ามการบันทึก Cache สำรอง:', err);
+        }
+      }
+
+      async function readSnapshotCache() {
+        try {
+          const db = await openCacheDB();
+          const record = await new Promise((resolve, reject) => {
+            const transaction = db.transaction(IDB_STORE, 'readonly');
+            const request = transaction.objectStore(IDB_STORE).get(IDB_KEY);
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error);
+          });
+          db.close();
+          if (record && Array.isArray(record.payload)) return record;
+        } catch (err) {
+          console.warn('อ่าน Snapshot จาก IndexedDB ไม่สำเร็จ:', err);
+        }
+        try {
+          const version = localStorage.getItem(SNAPSHOT_VERSION_KEY);
+          const payload = localStorage.getItem(SNAPSHOT_DATA_KEY);
+          if (payload) {
+            const parsed = JSON.parse(payload);
+            if (Array.isArray(parsed)) {
+              return { version: version === null ? null : Number(version), payload: parsed };
+            }
+          }
+        } catch (err) {
+          console.warn('อ่าน Snapshot สำรองจาก localStorage ไม่สำเร็จ:', err);
+        }
+        return null;
+      }
+
+      async function clearSnapshotCache() {
+        try {
+          const db = await openCacheDB();
+          await new Promise((resolve, reject) => {
+            const transaction = db.transaction(IDB_STORE, 'readwrite');
+            transaction.objectStore(IDB_STORE).delete(IDB_KEY);
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+          });
+          db.close();
+        } catch (err) {
+          console.warn('ล้าง Cache ใน IndexedDB ไม่สำเร็จ:', err);
+        }
+        try {
+          localStorage.removeItem(SNAPSHOT_DATA_KEY);
+          localStorage.removeItem(SNAPSHOT_VERSION_KEY);
+        } catch (err) {
+          console.warn('ล้าง Cache ใน localStorage ไม่สำเร็จ:', err);
+        }
+      }
+
+      function setStatus(message, isError) {
+        const isAuthenticated = !byId('header-userbar').classList.contains('hidden');
+        const status = byId(isAuthenticated ? 'user-status' : 'status');
+        const otherStatus = byId(isAuthenticated ? 'status' : 'user-status');
+        const statusClass = isAuthenticated ? 'user-status' : 'header-status';
+        const otherStatusClass = isAuthenticated ? 'header-status' : 'user-status';
+        otherStatus.textContent = '';
+        otherStatus.className = `${otherStatusClass} hidden`;
+        status.textContent = message;
+        status.className = isError
+          ? `${statusClass} error`
+          : isOfflineMode
+            ? `${statusClass} offline`
+            : statusClass;
+        status.classList.toggle('hidden', !message);
+      }
+
+      function showMessage(message, isError) {
+        const messageBox = byId('message');
+        messageBox.textContent = message;
+        messageBox.className = isError ? 'status error' : 'status';
+        messageBox.classList.remove('hidden');
+      }
+
+      function renderTableLoading() {
+        const loading = document.createElement('p');
+        loading.className = 'muted';
+        loading.setAttribute('role', 'status');
+        loading.textContent = 'กำลังโหลดข้อมูล...';
+        byId('table-wrap').replaceChildren(loading);
+        byId('range').textContent = '';
+      }
+
+      function errorText(error) {
+        return error && error.message ? error.message : String(error);
+      }
+
+      function fetchWithTimeout(input, init = {}) {
+        if (!window.AbortController) return window.fetch(input, init);
+        const controller = new AbortController();
+        const upstreamSignal = init.signal;
+        let timedOut = false;
+        const timeoutId = window.setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, NETWORK_TIMEOUT_MS);
+        const abortFromUpstream = () => controller.abort();
+        if (upstreamSignal) {
+          if (upstreamSignal.aborted) abortFromUpstream();
+          else upstreamSignal.addEventListener('abort', abortFromUpstream, { once: true });
+        }
+        return window.fetch(input, { ...init, signal: controller.signal })
+          .catch((error) => {
+            if (timedOut) throw new Error(`Network request timeout after ${NETWORK_TIMEOUT_MS} ms`);
+            throw error;
+          })
+          .finally(() => {
+            window.clearTimeout(timeoutId);
+            if (upstreamSignal) upstreamSignal.removeEventListener('abort', abortFromUpstream);
+          });
+      }
+
+      function normalize(value) {
+        return String(value === null || value === undefined ? '' : value)
+          .toLocaleLowerCase().replace(/[\s_\-().]/g, '');
+      }
+
+      function display(value) {
+        if (value === null || value === undefined || value === '') return '—';
+        if (typeof value === 'object') return JSON.stringify(value);
+        return String(value);
+      }
+
+      function displayCell(value, column) {
+        if (normalize(column).includes('datein') && typeof value === 'string') {
+          const date = value.match(/^(\d{4}-\d{2}-\d{2})(?:T|\s|$)/);
+          if (date) return date[1];
+        }
+        return display(value);
+      }
+
+      function columnsFor(tableName) {
+        const data = recordsByTable[tableName];
+        if (columnKeys[tableName].length) return columnKeys[tableName];
+        return data.length ? Object.keys(data[0]) : [];
+      }
+
+      function chooseColumns() {
+        const available = columnsFor(activeTable);
+        const selected = [];
+        for (const preferred of tableConfig().preferred) {
+          if (selected.length >= 8) break;
+          const match = available.find((column) =>
+            !selected.includes(column) && normalize(column).includes(normalize(preferred))
+          );
+          if (match) selected.push(match);
+        }
+        if (activeTable !== 'Block_Data') {
+          for (const column of available) {
+            if (selected.length >= 8) break;
+            if (!selected.includes(column)) selected.push(column);
+          }
+        }
+        return selected;
+      }
+
+      async function sbFetch(path, options = {}) {
+        const { data: { session }, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        const token = session ? session.access_token : SUPABASE_PUBLISHABLE_KEY;
+        const response = await fetchWithTimeout(`${SUPABASE_URL}/rest/v1/${path}`, {
+          ...options,
+          headers: {
+            apikey: SUPABASE_PUBLISHABLE_KEY,
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            ...(options.headers || {})
+          }
+        });
+        if (!response.ok) {
+          const responseText = await response.text();
+          throw new Error(`HTTP ${response.status}${responseText ? `: ${responseText}` : ''}`);
+        }
+        return response.json();
+      }
+
+      async function loadTable(tableName) {
+        if (!client || supabaseUnavailable) {
+          if (tableName === 'Member_Block') {
+            const cachedSession = readCachedSession();
+            if (!cachedSession || !cachedSession.email) {
+              throw new Error('ไม่พบ Session ที่เคยเข้าสู่ระบบในเครื่อง');
+            }
+            recordsByTable.Member_Block = [offlineMemberProfile(cachedSession.email)];
+            recordCounts.Member_Block = 1;
+            columnKeys.Member_Block = MEMBER_FIELDS;
+            isOfflineMode = true;
+            return;
+          }
+          const cached = await readSnapshotCache();
+          if (!cached || !Array.isArray(cached.payload)) {
+            throw new Error('ไม่พบข้อมูล Snapshot ใน Cache');
+          }
+          recordsByTable.Block_Data = cached.payload;
+          recordCounts.Block_Data = cached.payload.length;
+          columnKeys.Block_Data = BLOCK_DATA_FIELDS;
+          isOfflineMode = true;
+          return;
+        }
+        if (tableName === 'Member_Block') {
+          try {
+            const data = await sbFetch(
+              `Member_Block?select=${encodeURIComponent(MEMBER_SELECT)}&order=ID.asc`
+            );
+            recordsByTable.Member_Block = Array.isArray(data) ? data : [];
+            recordCounts.Member_Block = recordsByTable.Member_Block.length;
+            columnKeys.Member_Block = MEMBER_FIELDS;
+            supabaseUnavailable = false;
+            return;
+          } catch (error) {
+            if (!isNetworkError(error)) throw error;
+            markSupabaseUnavailable();
+            recordsByTable.Member_Block = [offlineMemberProfile(currentUser && currentUser.email)];
+            recordCounts.Member_Block = 1;
+            columnKeys.Member_Block = MEMBER_FIELDS;
+            isOfflineMode = true;
+            memberVerifiedWithServer = false;
+            return;
+          }
+        }
+        try {
+          const metaRows = await sbFetch('block_snapshot?select=version,updated_at&id=eq.1');
+          const meta = Array.isArray(metaRows) ? metaRows[0] : null;
+          if (!meta) throw new Error('ไม่พบข้อมูล version ใน block_snapshot');
+          supabaseUnavailable = false;
+
+          const cached = await readSnapshotCache();
+          if (cached && Number(cached.version) === Number(meta.version)) {
+            recordsByTable.Block_Data = cached.payload;
+            recordCounts.Block_Data = cached.payload.length;
+            columnKeys.Block_Data = BLOCK_DATA_FIELDS;
+            isOfflineMode = !memberVerifiedWithServer;
+            return;
+          }
+
+          const snapshotRows = await sbFetch('block_snapshot?select=payload&id=eq.1');
+          const snap = Array.isArray(snapshotRows) ? snapshotRows[0] : null;
+          if (!snap) throw new Error('ไม่พบข้อมูล payload ใน block_snapshot');
+
+          const allRecords = Array.isArray(snap.payload) ? snap.payload : [];
+          recordsByTable.Block_Data = allRecords;
+          recordCounts.Block_Data = allRecords.length;
+          columnKeys.Block_Data = BLOCK_DATA_FIELDS;
+          await saveSnapshotCache(meta.version, allRecords);
+          isOfflineMode = !memberVerifiedWithServer;
+        } catch (error) {
+          if (!isNetworkError(error)) throw error;
+          markSupabaseUnavailable();
+          const cached = await readSnapshotCache();
+          if (!cached || !Array.isArray(cached.payload)) {
+            throw new Error('ไม่พบข้อมูล Cache และเชื่อมต่อ Supabase ไม่ได้');
+          }
+          recordsByTable.Block_Data = cached.payload;
+          recordCounts.Block_Data = cached.payload.length;
+          columnKeys.Block_Data = BLOCK_DATA_FIELDS;
+          isOfflineMode = true;
+          showMessage('โหมดออฟไลน์: แสดงข้อมูลล่าสุดจาก IndexedDB เท่านั้น การแก้ไขและบันทึกถูกปิดไว้', true);
+        }
+      }
+
+      async function loadMemberInfo() {
+        if (!currentUser || !currentUser.email) {
+          currentMemberName = '';
+          byId('member-info').textContent = 'ไม่พบอีเมลผู้ใช้งาน';
+          return false;
+        }
+        let member = null;
+        let count = null;
+        memberVerifiedWithServer = false;
+        if (!client || supabaseUnavailable) {
+          member = offlineMemberProfile(currentUser.email);
+          isOfflineMode = true;
+        } else {
+          try {
+            const rows = await sbFetch(
+              `Member_Block?select=${encodeURIComponent(MEMBER_SELECT)}&E-Mail=ilike.${encodeURIComponent(currentUser.email.trim())}`
+            );
+            if (!Array.isArray(rows)) throw new Error('รูปแบบข้อมูล Member_Block ไม่ถูกต้อง');
+            if (rows.length > 1) throw new Error('พบอีเมลซ้ำใน Member_Block');
+            member = rows[0] || null;
+            memberVerifiedWithServer = Boolean(member);
+            supabaseUnavailable = false;
+          } catch (error) {
+            if (!isNetworkError(error)) throw error;
+            markSupabaseUnavailable();
+            member = offlineMemberProfile(currentUser.email);
+            isOfflineMode = true;
+          }
+        }
+        if (count !== null) recordCounts.Member_Block = count;
+
+        if (!member) {
+          currentMemberName = '';
+          byId('member-info').textContent = 'ไม่พบอีเมลนี้ใน Member_Block';
+          return false;
+        }
+        if (memberVerifiedWithServer) saveCachedMemberProfile(member);
+        try {
+          localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({
+            email: currentUser.email,
+            id: currentUser.id || null,
+            cachedAt: new Date().toISOString()
+          }));
+        } catch (err) {
+          console.warn('บันทึก session แบบออฟไลน์ไม่สำเร็จ:', err);
+        }
+
+        const fields = Object.keys(member);
+        const userNameField = fields.find((field) => normalize(field) === 'username');
+        currentMemberName = userNameField && member[userNameField]
+          ? String(member[userNameField]).trim()
+          : '';
+        const details = fields
+          .filter((field) => normalize(field).includes('section') || normalize(field).includes('username'))
+          .map((field) => member[field] ? `${field}: ${member[field]}` : '')
+          .filter(Boolean);
+        if (!memberVerifiedWithServer) details.push('Session เดิม · โหมดอ่านอย่างเดียว');
+        byId('member-info').textContent = details.join(' · ');
+        return true;
+      }
+
+      function renderTabs() {
+        const nav = byId('tabs');
+        nav.replaceChildren();
+        TABLES.forEach((table) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          const count = recordCounts[table.name];
+          const countText = count === null ? '…' : count.toLocaleString('th-TH');
+          button.textContent = `${table.name} (${countText})`;
+          button.className = table.name === activeTable ? 'active' : 'secondary';
+          button.addEventListener('click', async () => {
+            activeTable = table.name;
+            page = 1;
+            byId('search').value = '';
+            byId('status-filter').value = '';
+            byId('blocktyp-filter').value = '';
+            await refreshActiveTable();
+          });
+          nav.appendChild(button);
+        });
+      }
+
+      function renderColumnFilter(filterId, columnName, allLabel) {
+        const filter = byId(filterId);
+        const selectedValue = filter.value;
+        const column = columnsFor(activeTable)
+          .find((availableColumn) => normalize(availableColumn).includes(normalize(columnName)));
+        filter.replaceChildren();
+        filter.classList.toggle('hidden', !column);
+        if (!column) return null;
+
+        const allOption = document.createElement('option');
+        allOption.value = '';
+        allOption.textContent = allLabel;
+        filter.appendChild(allOption);
+        const values = [...new Set(records().map((record) => display(record[column])))]
+          .sort((left, right) => left.localeCompare(right, 'th'));
+        values.forEach((value) => {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = value;
+          filter.appendChild(option);
+        });
+        filter.value = selectedValue;
+        return column;
+      }
+
+      function renderSummaryTable(container, ariaLabel, firstColumnTitle, countColumnTitle, entries) {
+        const table = document.createElement('table');
+        table.className = 'status-summary-table';
+        table.setAttribute('aria-label', ariaLabel);
+        const thead = document.createElement('thead');
+        const header = document.createElement('tr');
+        [firstColumnTitle, countColumnTitle].forEach((label) => {
+          const th = document.createElement('th');
+          th.textContent = label;
+          header.appendChild(th);
+        });
+        thead.appendChild(header);
+        table.appendChild(thead);
+
+        const tbody = document.createElement('tbody');
+        entries.forEach(([label, count]) => {
+          const row = document.createElement('tr');
+          const labelCell = document.createElement('td');
+          const countCell = document.createElement('td');
+          labelCell.textContent = label;
+          countCell.textContent = count.toLocaleString('th-TH');
+          row.append(labelCell, countCell);
+          tbody.appendChild(row);
+        });
+        table.appendChild(tbody);
+        container.replaceChildren(table);
+      }
+
+      function renderStatusSummary() {
+        const summary = byId('status-summary');
+        const container = byId('status-summary-table');
+        const statusColumn = columnsFor(activeTable)
+          .find((column) => normalize(column).includes('status'));
+        if (!statusColumn) {
+          summary.classList.add('hidden');
+          container.replaceChildren();
+          return;
+        }
+
+        const counts = new Map();
+        records().forEach((record) => {
+          const rawStatus = record[statusColumn];
+          const rawStatusText = rawStatus === null || rawStatus === undefined
+            ? ''
+            : String(rawStatus).trim();
+          const label = rawStatusText === '' || rawStatusText === '—' || rawStatusText === 'ช่องว่าง'
+            ? 'ช่องว่าง'
+            : display(rawStatus).trim();
+          counts.set(label, (counts.get(label) || 0) + 1);
+        });
+        const entries = [...counts.entries()]
+          .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'th'));
+        renderSummaryTable(container, 'จำนวนรายการแยกตาม Status', 'Status', 'จำนวนรายการ', entries);
+        summary.classList.remove('hidden');
+      }
+
+      function renderBlankStatusSummary() {
+        const summary = byId('blank-status-summary');
+        const container = byId('blank-status-summary-table');
+        const statusColumn = columnsFor(activeTable)
+          .find((column) => normalize(column).includes('status'));
+        const blockTypColumn = columnsFor(activeTable)
+          .find((column) => normalize(column).includes('blocktyp'));
+        if (!statusColumn || !blockTypColumn) {
+          summary.classList.add('hidden');
+          container.replaceChildren();
+          return;
+        }
+
+        const counts = new Map();
+        const normalizeBlockTyp = (value) => normalize(value).replace(/\uFFFD/g, '');
+        const excludedBlockTypes = new Set([
+          'F70 ช่องเดี่ยว',
+          'F70 ช่องคู่',
+          'ช่องบล็อคร่วม F70 ช่องเดี่ยว',
+          'ช่องบล็อคร่วม'
+        ].map(normalizeBlockTyp));
+        records().forEach((record) => {
+          const rawStatus = record[statusColumn];
+          const statusText = rawStatus === null || rawStatus === undefined
+            ? ''
+            : String(rawStatus).trim();
+          const rawBlockTyp = record[blockTypColumn];
+          const blockTypText = rawBlockTyp === null || rawBlockTyp === undefined
+            ? ''
+            : String(rawBlockTyp).trim();
+          const label = blockTypText === '' || blockTypText === '—' || blockTypText === 'ช่องว่าง'
+            ? 'ช่องว่าง'
+            : display(rawBlockTyp).trim();
+          if (excludedBlockTypes.has(normalizeBlockTyp(label))) return;
+          counts.set(label, counts.get(label) || 0);
+          if (statusText === '' || statusText === '—' || statusText === 'ช่องว่าง') {
+            counts.set(label, counts.get(label) + 1);
+          }
+        });
+        const entries = [...counts.entries()]
+          .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'th'));
+        renderSummaryTable(container, 'จำนวน Status ว่างแยกตาม BlockTyp', 'BlockTyp', 'จำนวนช่องว่าง', entries);
+        summary.classList.remove('hidden');
+      }
+
+      function renderStatusSummaries() {
+        renderStatusSummary();
+        renderBlankStatusSummary();
+        const hasSummary = !byId('status-summary').classList.contains('hidden') ||
+          !byId('blank-status-summary').classList.contains('hidden');
+        byId('status-summaries').classList.toggle('hidden', !hasSummary);
+      }
+
+      function fitTableViewport() {
+        const wrap = byId('table-wrap');
+        const table = wrap.querySelector('table');
+        const rows = table && table.tBodies.length ? Array.from(table.tBodies[0].rows) : [];
+        if (!table || rows.length <= VISIBLE_ROWS) {
+          wrap.style.maxHeight = '';
+          return;
+        }
+        const headerHeight = table.tHead.getBoundingClientRect().height;
+        const rowsHeight = rows.slice(0, VISIBLE_ROWS)
+          .reduce((height, row) => height + row.getBoundingClientRect().height, 0);
+        wrap.style.maxHeight = `${Math.ceil(headerHeight + rowsHeight + 2)}px`;
+      }
+
+      function renderTable() {
+        const statusColumn = renderColumnFilter('status-filter', 'status', 'ทุกสถานะ');
+        const blockTypColumn = renderColumnFilter('blocktyp-filter', 'blocktyp', 'ทุกประเภท');
+        renderStatusSummaries();
+        const needle = normalize(byId('search').value.trim());
+        const selectedStatus = byId('status-filter').value;
+        const selectedBlockTyp = byId('blocktyp-filter').value;
+        filteredRecords = records().filter((record) =>
+          (!selectedStatus || display(record[statusColumn]) === selectedStatus) &&
+          (!selectedBlockTyp || display(record[blockTypColumn]) === selectedBlockTyp) &&
+          (!needle || Object.values(record).some((value) => normalize(display(value)).includes(needle)))
+        );
+        page = Math.min(page, Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE)));
+        const start = (page - 1) * PAGE_SIZE;
+        const visible = filteredRecords.slice(start, start + PAGE_SIZE);
+        const columns = chooseColumns();
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const header = document.createElement('tr');
+        [...columns, 'จัดการ'].forEach((name) => {
+          const th = document.createElement('th');
+          th.textContent = name;
+          header.appendChild(th);
+        });
+        thead.appendChild(header);
+        table.appendChild(thead);
+
+        const tbody = document.createElement('tbody');
+        visible.forEach((record) => {
+          const tr = document.createElement('tr');
+          columns.forEach((column) => {
+            const td = document.createElement('td');
+            const value = displayCell(record[column], column);
+            if (normalize(column).includes('status')) {
+              const badge = document.createElement('span');
+              const status = value.trim();
+              const rawStatus = record[column];
+              const rawStatusText = rawStatus === null || rawStatus === undefined
+                ? ''
+                : String(rawStatus).trim();
+              const isEmpty = rawStatusText === '' || rawStatusText === '—' || rawStatusText === 'ช่องว่าง';
+              if (isEmpty) {
+                badge.className = 'status-badge status-empty';
+              } else if (status === 'ถูกปลดแล้ว') {
+                badge.className = 'status-badge status-released';
+              } else if (status === 'ห้องบล็อคตรวจรับแล้ว') {
+                badge.className = 'status-badge status-inspected';
+              } else {
+                badge.className = 'status-badge status-other';
+              }
+              badge.textContent = value;
+              td.appendChild(badge);
+            } else {
+              td.textContent = value;
+            }
+            tr.appendChild(td);
+          });
+          const action = document.createElement('td');
+          const button = document.createElement('button');
+          button.className = 'secondary';
+          button.textContent = 'แก้ไข';
+          button.type = 'button';
+          button.addEventListener('click', () => openForm(record));
+          action.appendChild(button);
+          tr.appendChild(action);
+          tbody.appendChild(tr);
+        });
+        if (!visible.length) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.className = 'muted';
+          td.colSpan = Math.max(columns.length + 1, 1);
+          td.textContent = records().length ? 'ไม่พบข้อมูลที่ตรงกับตัวกรอง' : 'ตารางนี้ไม่มีข้อมูล';
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+        }
+        table.appendChild(tbody);
+        const tableWrap = byId('table-wrap');
+        tableWrap.replaceChildren(table);
+        tableWrap.scrollTop = 0;
+        fitTableViewport();
+        byId('range').textContent = filteredRecords.length
+          ? `แสดง ${start + 1}-${Math.min(start + PAGE_SIZE, filteredRecords.length)} จาก ${filteredRecords.length.toLocaleString('th-TH')} รายการ`
+          : '0 รายการ';
+        byId('previous').disabled = page <= 1;
+        byId('next').disabled = page * PAGE_SIZE >= filteredRecords.length;
+        renderTabs();
+      }
+
+      async function refreshActiveTable(forceRefresh = false) {
+        if (appLoadInProgress || activeRefreshInProgress) return;
+        activeRefreshInProgress = true;
+        if (
+          forceRefresh &&
+          supabaseUnavailable &&
+          Date.now() >= supabaseRetryAfter &&
+          client
+        ) {
+          supabaseUnavailable = false;
+          isOfflineMode = false;
+          let isMember;
+          try {
+            isMember = await loadMemberInfo();
+          } catch (error) {
+            activeRefreshInProgress = false;
+            showMessage(`ตรวจสอบสิทธิ์ไม่สำเร็จ: ${errorText(error)}`, true);
+            setStatus(`ตรวจสอบสิทธิ์ไม่สำเร็จ: ${errorText(error)}`, true);
+            return;
+          }
+          if (!isMember) {
+            activeRefreshInProgress = false;
+            await client.auth.signOut();
+            showMessage('อีเมลนี้ไม่มีอยู่ใน Member_Block จึงไม่ได้รับอนุญาตให้เข้าใช้งาน', true);
+            return;
+          }
+        }
+        setStatus(supabaseUnavailable
+          ? `กำลังโหลด ${activeTable} จาก Cache...`
+          : `กำลังโหลด ${activeTable} จาก Supabase...`);
+        renderTableLoading();
+        try {
+          await loadTable(activeTable);
+          renderTable();
+          byId('message').classList.add('hidden');
+          const source = isOfflineMode ? 'Cache · โหมดอ่านอย่างเดียว' : 'Supabase';
+          setStatus(`โหลด ${records().length.toLocaleString('th-TH')} รายการจาก ${activeTable} แล้ว (${source})`);
+        } catch (error) {
+          showMessage(`โหลดข้อมูลไม่สำเร็จ: ${errorText(error)}`, true);
+          setStatus(`โหลดข้อมูลไม่สำเร็จ: ${errorText(error)}`, true);
+        } finally {
+          activeRefreshInProgress = false;
+        }
+      }
+
+      async function showAuthenticatedApp(user) {
+        if (appLoadInProgress) return;
+        appLoadInProgress = true;
+        try {
+        currentUser = user;
+        const isMember = await loadMemberInfo();
+        if (!isMember) {
+          await client.auth.signOut();
+          throw new Error('อีเมลนี้ไม่มีอยู่ใน Member_Block จึงไม่ได้รับอนุญาตให้เข้าใช้งาน');
+        }
+        byId('login-panel').classList.add('hidden');
+        byId('app-panel').classList.remove('hidden');
+        byId('header-userbar').classList.remove('hidden');
+        byId('user-email').textContent = user.email || user.id;
+        renderTabs();
+        renderTableLoading();
+        setStatus('กำลังโหลดข้อมูล...');
+        try {
+          await loadTable(activeTable);
+          renderTable();
+          byId('message').classList.add('hidden');
+          setStatus(isOfflineMode ? 'โหมดออฟไลน์ · แสดงข้อมูลจาก Cache แบบอ่านอย่างเดียว' : '');
+        } catch (error) {
+          showMessage(`โหลดข้อมูลไม่สำเร็จ: ${errorText(error)}`, true);
+          throw error;
+        }
+        } finally {
+          appLoadInProgress = false;
+        }
+      }
+
+      function editableFields(record) {
+        return columnsFor(activeTable).filter((column) => {
+          if (column === 'ID' || column === 'Id') return false;
+          if (!OMIT_FIELDS.has(column)) return true;
+          if (activeTable !== 'Block_Data') return false;
+          return record
+            ? isModifiedDateField(column) || isModifiedUserField(column)
+            : isAutoDateField(column) || isAutoUserField(column);
+        });
+      }
+
+      function isAutoDateField(column) {
+        return AUTO_DATE_FIELDS.has(normalizeFieldName(column));
+      }
+
+      function isAutoUserField(column) {
+        return AUTO_USER_FIELDS.has(normalizeFieldName(column));
+      }
+
+      function isModifiedDateField(column) {
+        return MODIFIED_DATE_FIELDS.has(normalizeFieldName(column));
+      }
+
+      function isModifiedUserField(column) {
+        return MODIFIED_USER_FIELDS.has(normalizeFieldName(column));
+      }
+
+      function normalizeFieldName(value) {
+        return normalize(value).replace(/^[\u0E3A\u0E4C]+/, '');
+      }
+
+      function currentDateValue() {
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, '0');
+        const day = String(today.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+
+      function selectOptionsFor(column, currentValue) {
+        const values = new Set(recordsByTable.Block_Data
+          .map((record) => display(record[column]))
+          .filter((value) => value !== '—' && value.trim() !== ''));
+        const fieldName = normalizeFieldName(column);
+        if (fieldName === 'status') values.add('ถูกใช้งาน');
+        if (fieldName === 'statusnew') values.add('OK');
+        if (currentValue !== null && currentValue !== undefined && String(currentValue).trim() !== '') {
+          values.add(display(currentValue));
+        }
+        return [...values].sort((left, right) => left.localeCompare(right, 'th'));
+      }
+
+      function openForm(record) {
+        if (isOfflineMode) {
+          showMessage('โหมดออฟไลน์: ข้อมูลเป็นแบบอ่านอย่างเดียว', true);
+          return;
+        }
+        editingId = record ? record.ID : null;
+        const isBlockDataAdd = activeTable === 'Block_Data' && !record;
+        const fields = editableFields(record);
+        if (!fields.length) {
+          showMessage('ไม่พบคอลัมน์ที่แก้ไขได้ในตารางนี้', true);
+          return;
+        }
+        if (activeTable === 'Block_Data') {
+          const moveAfter = (fieldName, anchorName) => {
+            const fieldIndex = fields.findIndex((field) => normalizeFieldName(field) === fieldName);
+            const anchorIndex = fields.findIndex((field) => normalizeFieldName(field) === anchorName);
+            if (fieldIndex < 0 || anchorIndex < 0 || fieldIndex === anchorIndex) return;
+            const [field] = fields.splice(fieldIndex, 1);
+            const updatedAnchorIndex = fields.findIndex((item) => normalizeFieldName(item) === anchorName);
+            fields.splice(updatedAnchorIndex + 1, 0, field);
+          };
+          moveAfter('machine', 'status');
+          moveAfter('detail', 'blockcomment');
+          const datePmIndex = fields.findIndex((field) => normalizeFieldName(field) === 'datepm');
+          const customerIndex = fields.findIndex((field) => normalizeFieldName(field) === 'cusname');
+          if (datePmIndex >= 0 && customerIndex >= 0) {
+            [fields[datePmIndex], fields[customerIndex]] = [fields[customerIndex], fields[datePmIndex]];
+          }
+        }
+        const isBlockDataEdit = activeTable === 'Block_Data' && Boolean(record);
+        if ((isBlockDataAdd && fields.some(isAutoUserField) ||
+          isBlockDataEdit && fields.some(isModifiedUserField)) && !currentMemberName) {
+          showMessage('ไม่พบ User_Name ของผู้เข้าใช้งานใน Member_Block', true);
+          return;
+        }
+        byId('dialog-title').textContent = record
+          ? `แก้ไขรายการ #${record.ID}`
+          : `เพิ่มรายการ: ${activeTable}`;
+        byId('delete-button').classList.toggle('hidden', !record);
+        const container = byId('form-fields');
+        container.replaceChildren();
+        fields.forEach((field) => {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'field';
+          const label = document.createElement('label');
+          label.textContent = field;
+          label.htmlFor = `field-${field}`;
+          const fieldName = normalizeFieldName(field);
+          const isStatusNew = isBlockDataAdd && fieldName === 'statusnew';
+          const isSelect = activeTable === 'Block_Data' &&
+            ['blocktyp', 'machine', 'status', 'statusnew'].includes(fieldName) &&
+            !(isBlockDataAdd && isStatusNew);
+          const isDate = isBlockDataAdd && isAutoDateField(field) ||
+            isBlockDataEdit && isModifiedDateField(field);
+          const isUser = isBlockDataAdd && isAutoUserField(field) ||
+            isBlockDataEdit && isModifiedUserField(field);
+          const input = isSelect
+            ? document.createElement('select')
+            : /detail|comment|remark|note/i.test(field)
+              ? document.createElement('textarea')
+              : document.createElement('input');
+          input.id = `field-${field}`;
+          input.dataset.column = field;
+          if (isSelect) {
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = 'เลือก...';
+            input.appendChild(placeholder);
+            selectOptionsFor(field, record && record[field]).forEach((value) => {
+              const option = document.createElement('option');
+              option.value = value;
+              option.textContent = value;
+              input.appendChild(option);
+            });
+            if (record && record[field] !== null && record[field] !== undefined) {
+              input.value = display(record[field]);
+            } else if (isBlockDataAdd && fieldName === 'status') {
+              input.value = 'ถูกใช้งาน';
+            }
+          } else if (isDate) {
+            input.type = 'date';
+            input.value = currentDateValue();
+            input.readOnly = true;
+          } else if (isUser) {
+            input.value = currentMemberName;
+            input.readOnly = true;
+          } else if (isStatusNew) {
+            input.value = 'OK';
+            input.readOnly = true;
+          } else {
+            input.value = record && record[field] !== null && record[field] !== undefined
+              ? String(record[field])
+              : '';
+          }
+          wrapper.append(label, input);
+          container.appendChild(wrapper);
+        });
+        byId('modal').classList.remove('hidden');
+      }
+
+      function closeForm() {
+        byId('modal').classList.add('hidden');
+        byId('edit-form').reset();
+        editingId = null;
+      }
+
+      function csvText(items, keys) {
+        const quote = (value) => `"${String(value === null || value === undefined ? '' : value).replace(/"/g, '""')}"`;
+        return '\uFEFF' + [keys, ...items.map((item) => keys.map((key) => item[key]))]
+          .map((row) => row.map(quote).join(',')).join('\r\n');
+      }
+
+      function downloadCsv() {
+        const keys = columnsFor(activeTable);
+        const blob = new Blob([csvText(records(), keys)], { type: 'text/csv;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${activeTable}.csv`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+      }
+
+      async function saveRecord(event) {
+        event.preventDefault();
+        if (isOfflineMode) {
+          showMessage('โหมดออฟไลน์: ไม่สามารถบันทึกหรือแก้ไขข้อมูลได้ กรุณาเชื่อมต่อ Supabase แล้วลองใหม่', true);
+          return;
+        }
+        const payload = {};
+        byId('form-fields').querySelectorAll('[data-column]').forEach((input) => {
+          payload[input.dataset.column] = input.value === '' ? null : input.value;
+        });
+        if (editingId && activeTable === 'Block_Data') {
+          columnsFor(activeTable).forEach((column) => {
+            if (isModifiedDateField(column)) payload[column] = currentDateValue();
+            if (isModifiedUserField(column)) payload[column] = currentMemberName;
+          });
+        }
+
+        byId('save-button').disabled = true;
+        try {
+          let result;
+          if (editingId) {
+            result = await client.from(activeTable).update(payload).eq('ID', editingId).select();
+          } else {
+            result = await client.from(activeTable).insert(payload).select();
+          }
+          if (result.error) throw result.error;
+          if (!result.data || !result.data.length) {
+            throw new Error('ไม่มีรายการถูกบันทึก ตรวจสอบ RLS policy และสิทธิ์ของบัญชี');
+          }
+          const savedRecord = result.data[0];
+          const tableRecords = recordsByTable[activeTable];
+          if (editingId) {
+            const index = tableRecords.findIndex((record) => String(record.ID) === String(editingId));
+            if (index >= 0) {
+              tableRecords[index] = savedRecord;
+            } else {
+              tableRecords.push(savedRecord);
+            }
+          } else {
+            tableRecords.push(savedRecord);
+            page = Math.ceil(tableRecords.length / PAGE_SIZE);
+          }
+          recordCounts[activeTable] = tableRecords.length;
+          if (activeTable === 'Block_Data') clearSnapshotCache();
+          closeForm();
+          byId('message').classList.add('hidden');
+          renderTable();
+          setStatus(`บันทึกแล้ว · ${tableRecords.length.toLocaleString('th-TH')} รายการใน ${activeTable}`);
+        } catch (error) {
+          showMessage(`บันทึกไม่สำเร็จ: ${errorText(error)}`, true);
+        } finally {
+          byId('save-button').disabled = false;
+        }
+      }
+
+      async function deleteRecord() {
+        if (editingId === null) return;
+        if (isOfflineMode) {
+          showMessage('โหมดออฟไลน์: ไม่สามารถลบข้อมูลได้ กรุณาเชื่อมต่อ Supabase แล้วลองใหม่', true);
+          return;
+        }
+        const id = editingId;
+        const tableName = activeTable;
+        if (!window.confirm(`ยืนยันลบรายการ #${id} จาก ${tableName} หรือไม่? การลบไม่สามารถย้อนกลับได้`)) {
+          return;
+        }
+
+        byId('delete-button').disabled = true;
+        try {
+          const result = await client.from(tableName)
+            .delete()
+            .eq('ID', id)
+            .select('ID');
+          if (result.error) throw result.error;
+          if (!result.data || !result.data.length) {
+            throw new Error('ไม่มีรายการถูกลบ ตรวจสอบ RLS policy และสิทธิ์ของบัญชี');
+          }
+          const tableRecords = recordsByTable[tableName];
+          recordsByTable[tableName] = tableRecords.filter((record) => String(record.ID) !== String(id));
+          recordCounts[tableName] = recordsByTable[tableName].length;
+          if (tableName === 'Block_Data') clearSnapshotCache();
+          closeForm();
+          byId('message').classList.add('hidden');
+          renderTable();
+          setStatus(`ลบรายการ #${id} แล้ว · ${recordCounts[tableName].toLocaleString('th-TH')} รายการใน ${tableName}`);
+        } catch (error) {
+          showMessage(`ลบไม่สำเร็จ: ${errorText(error)}`, true);
+        } finally {
+          byId('delete-button').disabled = false;
+        }
+      }
+
+      function signOut() {
+        clearCachedMemberProfile();
+        isOfflineMode = false;
+        if (!client) {
+          currentUser = null;
+          currentMemberName = '';
+          byId('app-panel').classList.add('hidden');
+          byId('header-userbar').classList.add('hidden');
+          byId('login-panel').classList.remove('hidden');
+          setStatus('กรุณาเข้าสู่ระบบ');
+          return;
+        }
+        client.auth.signOut().then(({ error }) => {
+          if (error) setStatus(`ออกจากระบบไม่สำเร็จ: ${error.message}`, true);
+        });
+      }
+
+      byId('login-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        byId('login-button').disabled = true;
+        setStatus('กำลังเข้าสู่ระบบ...');
+        try {
+          const { data, error } = await client.auth.signInWithPassword({
+            email: byId('email').value.trim(),
+            password: byId('password').value
+          });
+          if (error) throw error;
+          await showAuthenticatedApp(data.user);
+        } catch (error) {
+          setStatus(`เข้าสู่ระบบไม่สำเร็จ: ${errorText(error)}`, true);
+        } finally {
+          byId('login-button').disabled = false;
+        }
+      });
+
+      byId('logout-button').addEventListener('click', signOut);
+      byId('search').addEventListener('input', () => { page = 1; renderTable(); });
+      byId('status-filter').addEventListener('change', () => { page = 1; renderTable(); });
+      byId('blocktyp-filter').addEventListener('change', () => { page = 1; renderTable(); });
+      window.addEventListener('resize', fitTableViewport);
+      byId('add-button').addEventListener('click', () => openForm(null));
+      byId('refresh-button').addEventListener('click', () => { void refreshActiveTable(true); });
+      byId('export-button').addEventListener('click', downloadCsv);
+      byId('delete-button').addEventListener('click', () => { void deleteRecord(); });
+      byId('previous').addEventListener('click', () => { page = Math.max(1, page - 1); renderTable(); });
+      byId('next').addEventListener('click', () => { page++; renderTable(); });
+      byId('cancel-button').addEventListener('click', closeForm);
+      byId('edit-form').addEventListener('submit', (event) => { void saveRecord(event); });
+      byId('modal').addEventListener('click', (event) => {
+        if (event.target === byId('modal')) closeForm();
+      });
+      window.addEventListener('offline', () => {
+        markSupabaseUnavailable();
+        isOfflineMode = true;
+        setStatus('โหมดออฟไลน์ · ใช้ข้อมูลจาก Cache');
+      });
+      window.addEventListener('online', () => {
+        if (currentUser && client && Date.now() >= supabaseRetryAfter && !appLoadInProgress) {
+          supabaseUnavailable = false;
+          isOfflineMode = false;
+          void showAuthenticatedApp(currentUser).catch((error) => {
+            setStatus(`ตรวจสอบสิทธิ์หลังกลับมาออนไลน์ไม่สำเร็จ: ${errorText(error)}`, true);
+          });
+        }
+      });
+
+      (async function initialize() {
+        if (!window.supabase) {
+          const cachedProfile = readCachedMemberProfile();
+          let cachedSession = null;
+          try {
+            const raw = localStorage.getItem(SESSION_CACHE_KEY);
+            cachedSession = raw ? JSON.parse(raw) : null;
+          } catch {
+            cachedSession = null;
+          }
+          if (cachedSession && cachedSession.email) {
+            const offlineProfile = offlineMemberProfile(cachedSession.email);
+            isOfflineMode = true;
+            currentUser = { email: cachedSession.email, id: cachedSession.id || null };
+            currentMemberName = String(offlineProfile.User_Name || '').trim();
+            byId('login-panel').classList.add('hidden');
+            byId('app-panel').classList.remove('hidden');
+            byId('header-userbar').classList.remove('hidden');
+            byId('user-email').textContent = cachedSession.email;
+            const offlineDetails = Object.keys(offlineProfile)
+              .filter((field) => normalize(field).includes('section') || normalize(field).includes('username'))
+              .map((field) => offlineProfile[field] ? `${field}: ${offlineProfile[field]}` : '')
+              .filter(Boolean)
+            offlineDetails.push('Session เดิม · โหมดอ่านอย่างเดียว');
+            byId('member-info').textContent = offlineDetails.join(' · ');
+            renderTabs();
+            renderTableLoading();
+            try {
+              await loadTable(activeTable);
+              renderTable();
+              setStatus('โหมดออฟไลน์ · ใช้ข้อมูลล่าสุดที่เก็บไว้ในเครื่อง', false);
+            } catch (offlineError) {
+              showMessage(`ไม่มีข้อมูล Cache สำหรับใช้งานออฟไลน์: ${errorText(offlineError)}`, true);
+              setStatus('โหมดออฟไลน์ · ไม่พบข้อมูล Cache', true);
+            }
+          } else {
+            setStatus('โหลด Supabase client ไม่สำเร็จ และไม่พบข้อมูลล็อกอินในเครื่อง', true);
+            byId('login-panel').classList.remove('hidden');
+          }
+          return;
+        }
+        client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+          global: { fetch: fetchWithTimeout }
+        });
+        client.auth.onAuthStateChange((event, session) => {
+          if (event === 'SIGNED_OUT' || !session) {
+            currentUser = null;
+            clearCachedMemberProfile();
+            isOfflineMode = false;
+            byId('app-panel').classList.add('hidden');
+            byId('header-userbar').classList.add('hidden');
+            byId('login-panel').classList.remove('hidden');
+            setStatus('กรุณาเข้าสู่ระบบ');
+          }
+        });
+        const { data, error } = await client.auth.getSession();
+        if (error) {
+          setStatus(`ตรวจสอบ session ไม่สำเร็จ: ${error.message}`, true);
+          byId('login-panel').classList.remove('hidden');
+          return;
+        }
+        if (data.session) {
+          try {
+            await showAuthenticatedApp(data.session.user);
+          } catch (loadError) {
+            setStatus(`โหลดข้อมูลหลังเข้าสู่ระบบไม่สำเร็จ: ${errorText(loadError)}`, true);
+          }
+        } else {
+          byId('login-panel').classList.remove('hidden');
+          setStatus('กรุณาเข้าสู่ระบบด้วยบัญชีที่ได้รับเชิญใน Supabase Auth');
+        }
+      })();
+
+      window.setInterval(async () => {
+        if (
+          isOfflineMode ||
+          snapshotPollInProgress ||
+          !currentUser ||
+          activeTable !== 'Block_Data' ||
+          !byId('modal').classList.contains('hidden')
+        ) return;
+
+        snapshotPollInProgress = true;
+        try {
+          const meta = await sbFetch('block_snapshot?select=version&id=eq.1');
+          if (!Array.isArray(meta) || !meta[0]) {
+            throw new Error('ไม่พบ version ของ block_snapshot');
+          }
+          const cachedVersion = localStorage.getItem(SNAPSHOT_VERSION_KEY);
+          if (cachedVersion === null || Number(cachedVersion) !== Number(meta[0].version)) {
+            if (
+              !currentUser ||
+              activeTable !== 'Block_Data' ||
+              !byId('modal').classList.contains('hidden')
+            ) return;
+            await loadTable('Block_Data');
+            if (
+              !currentUser ||
+              activeTable !== 'Block_Data' ||
+              !byId('modal').classList.contains('hidden')
+            ) return;
+            renderTable();
+            setStatus(`อัปเดตข้อมูลล่าสุดอัตโนมัติ (${records().length.toLocaleString('th-TH')} รายการ)`);
+          }
+          snapshotPollWarningShown = false;
+        } catch (error) {
+          if (isNetworkError(error)) {
+            markSupabaseUnavailable();
+            isOfflineMode = true;
+            setStatus('โหมดออฟไลน์ · ใช้ข้อมูลจาก Cache แบบอ่านอย่างเดียว');
+          }
+          if (!snapshotPollWarningShown) {
+            console.warn('ตรวจสอบ Snapshot อัตโนมัติไม่สำเร็จ:', error);
+            snapshotPollWarningShown = true;
+          }
+        } finally {
+          snapshotPollInProgress = false;
+        }
+      }, 20000);
+    })();
+  </script>
+</body>
+</html>
