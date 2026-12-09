@@ -216,7 +216,9 @@
           <div class="actions">
             <button id="add-button" type="button">เพิ่มรายการ</button>
             <button id="refresh-button" class="secondary" type="button">โหลดใหม่</button>
+            <button id="import-csv-button" class="secondary" type="button">อัปเดตจาก CSV</button>
             <button id="export-button" class="secondary" type="button">ส่งออก CSV</button>
+            <input id="csv-file-input" accept=".csv,text/csv" class="hidden" type="file">
           </div>
         </div>
         <div id="message" class="status hidden"></div>
@@ -246,6 +248,7 @@
     </section>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script>
     (function () {
@@ -254,7 +257,7 @@
       const SUPABASE_URL = 'https://segrgfxfzpmqrihgbvjh.supabase.co';
       const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_bFs0GrszKCe8UcBYMR6mmA_caB4ndQp';
       const TABLES = [
-        { name: 'Block_Data', preferred: ['BlockNo', 'PC', 'CusName', 'BlockTyp', 'Machine', 'Status', 'DateIn', 'DateUse'] },
+        { name: 'Block_Data', preferred: ['ID', 'BlockNo', 'PC', 'CusName', 'BlockTyp', 'Machine', 'Status', 'DateIn', 'DateUse'] },
         { name: 'Member_Block', preferred: ['ID', 'E-Mail', 'User_Name', 'Section'] }
       ];
       const PAGE_SIZE = 20;
@@ -306,6 +309,7 @@
       let supabaseRetryAfter = 0;
       let appLoadInProgress = false;
       let activeRefreshInProgress = false;
+      let isCsvImporting = false;
 
       const byId = (id) => document.getElementById(id);
       const tableConfig = () => TABLES.find((table) => table.name === activeTable);
@@ -557,7 +561,7 @@
         const available = columnsFor(activeTable);
         const selected = [];
         for (const preferred of tableConfig().preferred) {
-          if (selected.length >= 8) break;
+          if (selected.length >= tableConfig().preferred.length) break;
           const match = available.find((column) =>
             !selected.includes(column) && normalize(column).includes(normalize(preferred))
           );
@@ -589,7 +593,14 @@
           const responseText = await response.text();
           throw new Error(`HTTP ${response.status}${responseText ? `: ${responseText}` : ''}`);
         }
-        return response.json();
+        if (response.status === 204) return null;
+        const responseText = await response.text();
+        if (!responseText.trim()) return null;
+        try {
+          return JSON.parse(responseText);
+        } catch (error) {
+          throw new Error(`Supabase ตอบกลับ JSON ไม่ถูกต้อง (HTTP ${response.status}): ${errorText(error)}`);
+        }
       }
 
       async function loadTable(tableName) {
@@ -683,7 +694,6 @@
           return false;
         }
         let member = null;
-        let count = null;
         memberVerifiedWithServer = false;
         if (!client || supabaseUnavailable) {
           member = offlineMemberProfile(currentUser.email);
@@ -705,7 +715,7 @@
             isOfflineMode = true;
           }
         }
-        if (count !== null) recordCounts.Member_Block = count;
+        recordCounts.Member_Block = member ? 1 : 0;
 
         if (!member) {
           currentMemberName = '';
@@ -748,6 +758,7 @@
           button.textContent = `${table.name} (${countText})`;
           button.className = table.name === activeTable ? 'active' : 'secondary';
           button.addEventListener('click', async () => {
+            if (isCsvImporting) return;
             activeTable = table.name;
             page = 1;
             byId('search').value = '';
@@ -908,6 +919,8 @@
       }
 
       function renderTable() {
+        byId('import-csv-button').classList.toggle('hidden', activeTable !== 'Block_Data');
+        byId('import-csv-button').disabled = isOfflineMode || isCsvImporting;
         const statusColumn = renderColumnFilter('status-filter', 'status', 'ทุกสถานะ');
         const blockTypColumn = renderColumnFilter('blocktyp-filter', 'blocktyp', 'ทุกประเภท');
         renderStatusSummaries();
@@ -997,7 +1010,7 @@
       }
 
       async function refreshActiveTable(forceRefresh = false) {
-        if (appLoadInProgress || activeRefreshInProgress) return;
+        if (appLoadInProgress || activeRefreshInProgress || isCsvImporting) return;
         activeRefreshInProgress = true;
         if (
           forceRefresh &&
@@ -1125,6 +1138,7 @@
       }
 
       function openForm(record) {
+        if (isCsvImporting) return;
         if (isOfflineMode) {
           showMessage('โหมดออฟไลน์: ข้อมูลเป็นแบบอ่านอย่างเดียว', true);
           return;
@@ -1244,6 +1258,130 @@
         link.download = `${activeTable}.csv`;
         link.click();
         URL.revokeObjectURL(link.href);
+      }
+
+      function parseBlockDataCsv(file) {
+        return new Promise((resolve, reject) => {
+          if (!window.Papa) {
+            reject(new Error('โหลด PapaParse ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต'));
+            return;
+          }
+          window.Papa.parse(file, {
+            header: true,
+            dynamicTyping: false,
+            skipEmptyLines: 'greedy',
+            transformHeader: (header) => {
+              const cleanHeader = header.trim().replace(/^\uFEFF/, '');
+              return BLOCK_DATA_FIELDS.find((field) =>
+                field === cleanHeader || normalizeFieldName(field) === normalizeFieldName(cleanHeader)
+              ) || cleanHeader;
+            },
+            complete: (result) => {
+              if (result.errors.length) {
+                reject(new Error(`อ่าน CSV ไม่สำเร็จ: ${result.errors[0].message}`));
+                return;
+              }
+              resolve({ fields: result.meta.fields || [], rows: result.data });
+            },
+            error: reject
+          });
+        });
+      }
+
+      async function importBlockDataCsv(file) {
+        if (!file) return;
+        if (
+          !client ||
+          !currentUser ||
+          activeTable !== 'Block_Data' ||
+          isOfflineMode ||
+          supabaseUnavailable ||
+          !memberVerifiedWithServer
+        ) {
+          showMessage('นำเข้า CSV ได้เมื่อออนไลน์และตรวจสอบสิทธิ์กับ Supabase แล้วเท่านั้น', true);
+          return;
+        }
+
+        isCsvImporting = true;
+        byId('import-csv-button').disabled = true;
+        let completedRows = 0;
+        let totalRows = 0;
+        let importFinished = false;
+        try {
+          const parsed = await parseBlockDataCsv(file);
+          const fields = parsed.fields;
+          const rows = parsed.rows;
+          if (!rows.length) throw new Error('ไม่พบข้อมูลในไฟล์ CSV');
+          if (!fields.includes('ID')) throw new Error('CSV ต้องมีคอลัมน์ ID เพื่อระบุรายการที่จะอัปเดต');
+
+          const allowedFields = new Set(BLOCK_DATA_FIELDS);
+          const unknownFields = fields.filter((field) => !allowedFields.has(field));
+          if (unknownFields.length) {
+            throw new Error(`ไม่พบคอลัมน์ใน Block_Data: ${unknownFields.join(', ')}`);
+          }
+
+          const seenIds = new Set();
+          const payload = rows.map((row, index) => {
+            const id = String(row.ID || '').trim();
+            if (!id) throw new Error(`แถวข้อมูลที่ ${index + 1} ไม่มีค่า ID`);
+            if (seenIds.has(id)) throw new Error(`พบ ID ซ้ำในไฟล์ CSV: ${id}`);
+            seenIds.add(id);
+            const cleanRow = {};
+            fields.forEach((field) => {
+              const value = row[field];
+              cleanRow[field] = field === 'ID'
+                ? id
+                : value === undefined || value === null || String(value).trim() === ''
+                  ? null
+                  : value;
+            });
+            return cleanRow;
+          });
+          totalRows = payload.length;
+
+          if (!window.confirm(
+            `นำเข้าข้อมูล ${payload.length.toLocaleString('th-TH')} รายการไปยัง Block_Data หรือไม่?\n` +
+            'รายการที่มี ID อยู่แล้วจะถูกอัปเดต และ ID ใหม่จะถูกเพิ่ม\nช่องว่างใน CSV จะถูกบันทึกเป็น NULL'
+          )) return;
+
+          const chunkSize = 500;
+          for (let index = 0; index < payload.length; index += chunkSize) {
+            const chunk = payload.slice(index, index + chunkSize);
+            await sbFetch('Block_Data?on_conflict=ID', {
+              method: 'POST',
+              headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+              body: JSON.stringify(chunk)
+            });
+            completedRows += chunk.length;
+            setStatus(`กำลังนำเข้า CSV... ${completedRows.toLocaleString('th-TH')} / ${payload.length.toLocaleString('th-TH')} รายการ`);
+          }
+
+          importFinished = true;
+          await clearSnapshotCache();
+          supabaseUnavailable = false;
+          await loadTable('Block_Data');
+          renderTable();
+          byId('message').classList.add('hidden');
+          setStatus(`นำเข้าข้อมูลจาก CSV สำเร็จ ${completedRows.toLocaleString('th-TH')} รายการ`);
+        } catch (error) {
+          if (importFinished) {
+            showMessage(
+              `บันทึก CSV สำเร็จ ${completedRows.toLocaleString('th-TH')} รายการ แต่โหลดข้อมูลล่าสุดไม่สำเร็จ: ${errorText(error)}`,
+              true
+            );
+            setStatus('บันทึก CSV สำเร็จ แต่รีเฟรชข้อมูลไม่สำเร็จ', true);
+          } else {
+            const progress = completedRows
+              ? ` (สำเร็จแล้ว ${completedRows.toLocaleString('th-TH')} จาก ${totalRows.toLocaleString('th-TH')} รายการ)`
+              : '';
+            showMessage(`นำเข้า CSV ไม่สำเร็จ${progress}: ${errorText(error)}`, true);
+            setStatus(`นำเข้า CSV ไม่สำเร็จ${progress}`, true);
+          }
+        } finally {
+          isCsvImporting = false;
+          byId('csv-file-input').value = '';
+          renderTable();
+        }
       }
 
       async function saveRecord(event) {
@@ -1380,6 +1518,12 @@
       window.addEventListener('resize', fitTableViewport);
       byId('add-button').addEventListener('click', () => openForm(null));
       byId('refresh-button').addEventListener('click', () => { void refreshActiveTable(true); });
+      byId('import-csv-button').addEventListener('click', () => {
+        byId('csv-file-input').click();
+      });
+      byId('csv-file-input').addEventListener('change', (event) => {
+        void importBlockDataCsv(event.target.files[0]);
+      });
       byId('export-button').addEventListener('click', downloadCsv);
       byId('delete-button').addEventListener('click', () => { void deleteRecord(); });
       byId('previous').addEventListener('click', () => { page = Math.max(1, page - 1); renderTable(); });
